@@ -42,6 +42,37 @@ const SEED = [
   ["500 g — Custard", "", "available", "", ""],
   ["500 g — Custard", "", "available", "", ""]
 ];
+
+// Entries transcribed from the second handwritten contribution page.
+// Unclear handwriting is retained as a verification note in the private admin record.
+const PAGE_TWO = [
+  ["6 × 1.5 L — Sparkling water", "taken", "Nondedo", ""],
+  ["60 — Eggs", "taken", "Nondedo", ""],
+  ["Ice cream cones", "taken", "Mpumelelo", ""],
+  ["5 L — Ice cream", "taken", "Make Bham...", "Contributor name transcribed as written; verify spelling."],
+  ["2 L — Ice cream", "taken", "Kulo", ""],
+  ["2 L — Coke", "taken", "Siphosethu Dlamini", ""],
+  ["2 L — Coke", "taken", "Ung... Dlamini", "Contributor name partly unclear; verify spelling."],
+  ["2 L — Fanta", "taken", "Mayana", ""],
+  ["2 L — Fanta", "taken", "Ph... Mhlake", "Contributor name partly unclear; verify spelling."],
+  ["2 L — Sprite", "taken", "Japino", ""],
+  ["2 L — Sprite", "taken", "Siphosethu Dlamini", ""],
+  ["1 L — Liqui-Fruit Cranberry", "taken", "Lindokuhle Simelane", ""],
+  ["1 L — Liqui-Fruit Grape", "taken", "May...sane", "Contributor name partly unclear; verify spelling."],
+  ["1 L — Liqui-Fruit Orange", "taken", "Lindokuhle Dlamini", ""],
+  ["Condensed milk", "taken", "Te... Sontio", "Contributor name partly unclear; verify spelling."],
+  ["1 kg — Popcorn", "taken", "Palesa", ""],
+  ["Paprika", "taken", "M... M...", "Contributor name unclear in photograph; verify spelling."],
+  ["Turmeric", "taken", "Ten...", "Contributor name unclear in photograph; verify spelling."],
+  ["Biryani mix", "taken", "Aja", ""],
+  ["All-in-one Rajah", "taken", "Sis Pearl", ""],
+  ["10 — Onions", "taken", "Sis Thabile", ""],
+  ["5 kg — Beetroot", "taken", "Sis Thabile", ""],
+  ["5 kg — Hake", "taken", "Auntie Phange", ""],
+  ["10 kg — Potatoes", "taken", "Sis Phile", ""],
+  ["5 kg — Soup", "taken", "Gogo Jeco", "Contributor name transcribed as read; verify spelling."],
+  ["Mahlangu Chicken", "taken", "Make V...", "Contributor name partly unclear; verify spelling."]
+];
 function seededItems() {
   return SEED.map((x, i) => ({ id: i + 1, name: x[0], desc: x[1], status: x[2], claimant: x[3], note: x[4] }));
 }
@@ -60,14 +91,29 @@ async function decrypt(raw) {
   if (!raw) return { items: seededItems() };
   const data = JSON.parse(raw);
   // Safely migrate the old sample register once, while preserving any non-sample register.
-  if (Array.isArray(data.items) && (
-      (data.items.length === LEGACY_SEED.length &&
-       data.items.every((item, i) => item.name === LEGACY_SEED[i][0])) ||
-      (data.items.length === SEED.length &&
-       data.items.every((item, i) => String(item.name || "").trim().replace(/\\s+/g, " ") === SEED[i][0].trim().replace(/\\s+/g, " ")))
-    )) {
-    // The administrator supplied the definitive list; sync its exact names and statuses.
-    return { ...data, items: seededItems() };
+  const matchesCurrentBase = Array.isArray(data.items) &&
+    data.items.length === SEED.length &&
+    data.items.every((item, i) => String(item.name || "").trim().replace(/\\s+/g, " ") === SEED[i][0].trim().replace(/\\s+/g, " "));
+  const matchesLegacyBase = Array.isArray(data.items) &&
+    data.items.length === LEGACY_SEED.length &&
+    data.items.every((item, i) => item.name === LEGACY_SEED[i][0]);
+  if ((matchesCurrentBase || matchesLegacyBase) &&
+      !(Array.isArray(data.migrations) && data.migrations.includes("handwritten-page-two-2026-12"))) {
+    // Append only: retain all existing statuses, claimant names, notes and item IDs.
+    const nextId = data.items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+    const additions = PAGE_TWO.map((entry, index) => ({
+      id: nextId + index,
+      name: entry[0],
+      desc: entry[3] ? "Handwritten register entry — " + entry[3] : "Handwritten Christmas contribution list",
+      status: entry[1],
+      claimant: entry[2],
+      note: entry[3]
+    }));
+    return {
+      ...data,
+      items: [...data.items, ...additions],
+      migrations: [...(Array.isArray(data.migrations) ? data.migrations : []), "handwritten-page-two-2026-12"]
+    };
   }
   return data;
 }
