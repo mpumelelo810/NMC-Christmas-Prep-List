@@ -218,6 +218,29 @@ export default async (req) => {
       const { data } = await loadRegister();
       return response({ items: data.items });
     }
+    if (req.method === "POST" && action === "import-names") {
+      const body = await req.json();
+      if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 1000) return response({ error: "Upload a valid Excel register." }, 400);
+      const seen = new Set();
+      for (const row of body.items) {
+        if (!Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id) ||
+            typeof row.claimant !== "string" || row.claimant.length > 80 ||
+            typeof row.note !== "string" || row.note.length > 180) {
+          return response({ error: "The Excel file contains duplicate IDs or invalid name/note values." }, 400);
+        }
+        seen.add(row.id);
+      }
+      const { store, data } = await loadRegister();
+      const byId = new Map(data.items.map(item => [item.id, item]));
+      if (body.items.some(row => !byId.has(row.id))) return response({ error: "The Excel file includes an item ID that is not in the current register. Download a fresh copy and try again." }, 400);
+      for (const row of body.items) {
+        const item = byId.get(row.id);
+        item.claimant = row.claimant.trim();
+        item.note = row.note.trim();
+      }
+      await saveRegister(store, data);
+      return response({ ok: true, updated: body.items.length, items: data.items });
+    }
     if (req.method === "POST" && action === "mutate") {
       const body = await req.json();
       const { store, data } = await loadRegister();
